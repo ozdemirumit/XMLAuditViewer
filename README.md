@@ -104,7 +104,7 @@ The vendor is **detected automatically** from the file (see [Vendor selector](#t
 - **Detail pane** — select a row to see every field of the event, including fields the viewer does not know about.
 
 **Analysis**
-- **Filters** — Event ID, Result, user, IP, time range (with *Last 1 hour* / *Last 24 hours* shortcuts) and free-text search across **all** fields, applied as you type.
+- **Filters** — Event ID, event name, action / reason, Result, user, IP, time range (with *Last 1 hour* / *Last 24 hours* shortcuts) and free-text search across **all** fields, applied as you type.
 - **Right-click drill-in** — filter by this IP / user / Event ID / domain / failure reason, or run "this IP + this user, failures only" in one click.
 - **Statistics window** — 11 tabs of top-N breakdowns, including failure hot-spots and file-access summaries; double-click a row to filter the main table.
 - **CSV export** — exports exactly what the filters show; UTF-8 with BOM and `;` delimiter so Excel opens it correctly, including Turkish characters.
@@ -170,6 +170,8 @@ xml-audit-viewer huawei_audit.xml --vendor huawei --tail
 | `--filter-ip IP` | Pre-fill the *IP contains* filter. |
 | `--filter-user USER` | Pre-fill the *User contains* filter. |
 | `--filter-eventid ID` | Pre-select an Event ID, e.g. `4625`. |
+| `--filter-event TEXT` | Pre-fill the *Event contains* filter, e.g. `"open object"`. |
+| `--filter-action TEXT` | Pre-fill the *Action / Reason contains* filter. |
 | `--vendor V` | Vendor label: `auto` (default), `netapp` or `huawei`. |
 | `--only-failures` | Show only *Audit Failure* events. |
 
@@ -204,6 +206,8 @@ The filters are shared: they apply to **every open tab** at once. Each tab's tit
 | Filter | Behaviour |
 |---|---|
 | **Event ID** | Drop-down filled automatically with the IDs found in the data. |
+| **Event contains** | Case-insensitive substring of the **Event** name (e.g. `open object`, `logon fail`). Editable drop-down listing every event name found in the data — pick one or type part of it. |
+| **Action / Reason contains** | Case-insensitive substring of the **Action / Reason** column (requested access such as `read attributes`, or a logon failure reason such as `no such user`). Editable drop-down listing the values found. |
 | **Result** | `All`, `Audit Success`, `Audit Failure`. |
 | **User contains** | Case-insensitive substring of the unified `User`. |
 | **IP contains** | Case-insensitive substring of the unified `IP`. |
@@ -228,7 +232,7 @@ Select a row to see all of its fields (time, vendor, IDs, user/IP, share/path, d
 ### Right-click menu
 
 Right-click a row to:
-- filter by that **IP**, **user**, **Event ID**, **domain**, or **failure reason**;
+- filter by that **IP**, **user**, **Event ID**, **event name**, **action / reason**, **domain**, or **failure reason**;
 - run **"This IP + this user (failure analysis)"**, **"Only failures from this IP"** or **"Only failures from this user"**;
 - copy the **IP**, the **user**, or the **full event details** to the clipboard;
 - **reset all filters**, or **close this tab**.

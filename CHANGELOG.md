@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.2.0] - 2026-11-05
 
 ### Added
+- **Event contains** and **Action / Reason contains** filters (editable drop-downs filled from the data, also in the right-click menu and as `--filter-event` / `--filter-action`).
 - **Multiple files in tabs:** every opened file gets its own tab; *Browse...* accepts several files, the command line accepts several paths, and a file that is already open is reused. The filters apply to **all** tabs at once (tab titles show `filtered/total` and a dot while tailing).
 - **Open All in Folder...** button (and a folder as a command-line path): every audit XML file of a folder opens in its own tab.
 - Closing tabs one by one (*Close Tab*, `Ctrl+W`, middle-click on a tab, right-click -> *Close this tab*) or in bulk (*Close All*, `Ctrl+Shift+W`, tab right-click menu: *Close other tabs* / *Close all tabs*).

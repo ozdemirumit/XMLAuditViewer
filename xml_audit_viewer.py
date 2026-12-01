@@ -514,12 +514,16 @@ class AuditViewer(tk.Tk):
         self._next_tid = 1
         self.queue: queue.Queue = queue.Queue()
         self._known_event_ids: set[str] = set()
+        self._known_event_names: set[str] = set()
+        self._known_actions: set[str] = set()
 
         # Filter variables (shared by every tab)
         self.path_var       = tk.StringVar()
         self.filter_eventid = tk.StringVar(value="All")
         self.filter_result  = tk.StringVar(value="All")
         self.vendor_mode    = tk.StringVar(value="Auto")
+        self.filter_event   = tk.StringVar()
+        self.filter_action  = tk.StringVar()
         self.filter_user    = tk.StringVar()
         self.filter_ip      = tk.StringVar()
         self.filter_search  = tk.StringVar()
@@ -624,53 +628,71 @@ class AuditViewer(tk.Tk):
         e_ip = ttk.Entry(flt, textvariable=self.filter_ip, width=18)
         e_ip.grid(row=0, column=7, padx=(4, 12))
 
-        # --- Time range (row 1) ---
-        ttk.Label(flt, text="From (YYYY-MM-DD HH:MM):").grid(
+        # --- Event name / action (row 1) ---
+        ttk.Label(flt, text="Event contains:").grid(
             row=1, column=0, sticky="w", pady=(6, 0))
+        self.event_combo = ttk.Combobox(flt, textvariable=self.filter_event,
+                                        values=[], width=26)
+        self.event_combo.grid(row=1, column=1, columnspan=3, sticky="we",
+                              padx=(4, 12), pady=(6, 0))
+        ttk.Label(flt, text="Action / Reason contains:").grid(
+            row=1, column=4, sticky="w", pady=(6, 0))
+        self.action_combo = ttk.Combobox(flt, textvariable=self.filter_action,
+                                         values=[], width=40)
+        self.action_combo.grid(row=1, column=5, columnspan=3, sticky="we",
+                               padx=(4, 12), pady=(6, 0))
+
+        # --- Time range (row 2) ---
+        ttk.Label(flt, text="From (YYYY-MM-DD HH:MM):").grid(
+            row=2, column=0, sticky="w", pady=(6, 0))
         e_from = ttk.Entry(flt, textvariable=self.filter_from, width=20)
-        e_from.grid(row=1, column=1, columnspan=2, sticky="w",
+        e_from.grid(row=2, column=1, columnspan=2, sticky="w",
                     padx=(4, 12), pady=(6, 0))
         ttk.Label(flt, text="To (YYYY-MM-DD HH:MM):").grid(
-            row=1, column=3, sticky="w", pady=(6, 0))
+            row=2, column=3, sticky="w", pady=(6, 0))
         e_to = ttk.Entry(flt, textvariable=self.filter_to, width=20)
-        e_to.grid(row=1, column=4, columnspan=2, sticky="w",
+        e_to.grid(row=2, column=4, columnspan=2, sticky="w",
                   padx=(4, 12), pady=(6, 0))
         ttk.Button(flt, text="Last 1 hour",
                    command=lambda: self._set_relative_range(60)).grid(
-            row=1, column=6, padx=(0, 4), pady=(6, 0))
+            row=2, column=6, padx=(0, 4), pady=(6, 0))
         ttk.Button(flt, text="Last 24 hours",
                    command=lambda: self._set_relative_range(60 * 24)).grid(
-            row=1, column=7, padx=(0, 4), pady=(6, 0))
+            row=2, column=7, padx=(0, 4), pady=(6, 0))
 
-        # --- Search + buttons (row 2) ---
+        # --- Search + buttons (row 3) ---
         ttk.Label(flt, text="Search (all fields):").grid(
-            row=2, column=0, sticky="w", pady=(6, 0))
+            row=3, column=0, sticky="w", pady=(6, 0))
         e_search = ttk.Entry(flt, textvariable=self.filter_search, width=40)
-        e_search.grid(row=2, column=1, columnspan=3, sticky="we",
+        e_search.grid(row=3, column=1, columnspan=3, sticky="we",
                       padx=(4, 12), pady=(6, 0))
 
         ttk.Button(flt, text="Apply", command=self._apply_filters).grid(
-            row=2, column=4, padx=(0, 6), pady=(6, 0))
+            row=3, column=4, padx=(0, 6), pady=(6, 0))
         ttk.Button(flt, text="Reset", command=self._reset_filters).grid(
-            row=2, column=5, padx=(0, 6), pady=(6, 0))
+            row=3, column=5, padx=(0, 6), pady=(6, 0))
         ttk.Checkbutton(flt, text="Auto-scroll",
                         variable=self.autoscroll).grid(
-            row=2, column=6, sticky="w", pady=(6, 0))
+            row=3, column=6, sticky="w", pady=(6, 0))
         ttk.Checkbutton(flt, text="Filter as you type",
                         variable=self.live_filter).grid(
-            row=2, column=7, sticky="w", pady=(6, 0))
+            row=3, column=7, sticky="w", pady=(6, 0))
 
         # Press Enter to apply filter
-        for w in (e_user, e_ip, e_search, e_from, e_to):
+        for w in (e_user, e_ip, e_search, e_from, e_to,
+                  self.event_combo, self.action_combo):
             w.bind("<Return>", lambda _e: self._apply_filters())
         # Live filtering (debounced)
         for var in (self.filter_user, self.filter_ip, self.filter_search,
-                    self.filter_from, self.filter_to):
+                    self.filter_from, self.filter_to, self.filter_event,
+                    self.filter_action):
             var.trace_add("write", self._on_filter_typed)
         self.eventid_combo.bind("<<ComboboxSelected>>",
                                 lambda _e: self._apply_filters())
         self.result_combo.bind("<<ComboboxSelected>>",
                                lambda _e: self._apply_filters())
+        for cb in (self.event_combo, self.action_combo):
+            cb.bind("<<ComboboxSelected>>", lambda _e: self._apply_filters())
 
         # ---- Main panel: file tabs + event details ----
         paned = ttk.PanedWindow(self, orient="vertical")
@@ -1150,12 +1172,25 @@ class AuditViewer(tk.Tk):
         self._apply_filters()
 
     def _note_event_ids(self, events: list[dict]):
+        """Remember the Event IDs, event names and actions seen so far; they
+        fill the drop-down lists of the filters."""
         new = {e["EventID"] for e in events if e["EventID"]} \
             - self._known_event_ids
-        if not new:
-            return
-        self._known_event_ids |= new
-        self.eventid_combo["values"] = ["All"] + sorted(self._known_event_ids)
+        if new:
+            self._known_event_ids |= new
+            self.eventid_combo["values"] = (
+                ["All"] + sorted(self._known_event_ids))
+        new = {e.get("EventName", "") for e in events} \
+            - self._known_event_names - {""}
+        if new:
+            self._known_event_names |= new
+            self.event_combo["values"] = sorted(self._known_event_names)
+        if len(self._known_actions) < 300:     # long free-text; keep list sane
+            new = {e.get("Action", "") for e in events} \
+                - self._known_actions - {""}
+            if new:
+                self._known_actions |= new
+                self.action_combo["values"] = sorted(self._known_actions)[:300]
 
     # ----------------------------------------------------------- Filtering
 
@@ -1163,6 +1198,8 @@ class AuditViewer(tk.Tk):
         """Snapshot the filter widgets once; returns a fast predicate."""
         f_id = self.filter_eventid.get()
         f_res = self.filter_result.get()
+        f_event = self.filter_event.get().strip().lower()
+        f_action = self.filter_action.get().strip().lower()
         f_user = self.filter_user.get().strip().lower()
         f_ip = self.filter_ip.get().strip().lower()
         f_from = self.filter_from.get().strip()
@@ -1173,6 +1210,10 @@ class AuditViewer(tk.Tk):
             if f_id != "All" and ev.get("EventID") != f_id:
                 return False
             if f_res != "All" and ev.get("Result") != f_res:
+                return False
+            if f_event and f_event not in ev.get("EventName", "").lower():
+                return False
+            if f_action and f_action not in ev.get("Action", "").lower():
                 return False
             if f_user and f_user not in ev.get("User", "").lower():
                 return False
@@ -1296,6 +1337,8 @@ class AuditViewer(tk.Tk):
     def _reset_filters(self):
         self.filter_eventid.set("All")
         self.filter_result.set("All")
+        self.filter_event.set("")
+        self.filter_action.set("")
         self.filter_user.set("")
         self.filter_ip.set("")
         self.filter_search.set("")
@@ -1346,6 +1389,8 @@ class AuditViewer(tk.Tk):
         eid  = ev.get("EventID", "")
         dom  = ev.get("Domain", "")
         reason = ev.get("FailureReasonString", "")
+        ename = ev.get("EventName", "")
+        action = ev.get("Action", "")
 
         m = self._ctx_menu
         m.delete(0, "end")
@@ -1359,6 +1404,13 @@ class AuditViewer(tk.Tk):
         if eid:
             m.add_command(label=f"Filter by Event ID:  {eid}",
                           command=lambda v=eid: self._set_and_apply("eid", v))
+        if ename:
+            m.add_command(label=f"Filter by event:  {ename}",
+                          command=lambda v=ename: self._set_and_apply("event", v))
+        if action:
+            short = action[:40] + ("..." if len(action) > 40 else "")
+            m.add_command(label=f"Filter by action / reason:  {short}",
+                          command=lambda v=action: self._set_and_apply("action", v))
         if dom:
             m.add_command(
                 label=f"Filter by domain (search):  {dom}",
@@ -1415,6 +1467,10 @@ class AuditViewer(tk.Tk):
             self.filter_user.set(value)
         elif kind == "eid":
             self.filter_eventid.set(value)
+        elif kind == "event":
+            self.filter_event.set(value)
+        elif kind == "action":
+            self.filter_action.set(value)
         elif kind == "search":
             self.filter_search.set(value)
         self._apply_filters()
@@ -1782,6 +1838,10 @@ def _parse_cli_args(argv: list[str]) -> argparse.Namespace:
                    help="Pre-fill the user-contains filter on startup.")
     p.add_argument("--filter-eventid", default="",
                    help="Pre-filter by a specific EventID on startup (e.g. 4625).")
+    p.add_argument("--filter-event", default="",
+                   help="Pre-fill the Event-name-contains filter on startup.")
+    p.add_argument("--filter-action", default="",
+                   help="Pre-fill the Action/Reason-contains filter on startup.")
     p.add_argument("--vendor", default="Auto",
                    type=lambda v: v.capitalize(),
                    choices=["Auto", "Netapp", "Huawei"],
@@ -1799,6 +1859,10 @@ def main(argv: list[str] | None = None):
         app.filter_ip.set(args.filter_ip)
     if args.filter_user:
         app.filter_user.set(args.filter_user)
+    if args.filter_event:
+        app.filter_event.set(args.filter_event)
+    if args.filter_action:
+        app.filter_action.set(args.filter_action)
     if args.filter_eventid:
         app.filter_eventid.set(args.filter_eventid)
     if args.vendor != "Auto":

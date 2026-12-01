@@ -110,3 +110,31 @@ def test_close_one_others_and_all(app):
     app._close_all_tabs()                      # everything
     assert not app.tabs and app.cur is None
     assert app.status_var.get().startswith("Ready")
+
+
+def test_event_and_action_filters(app):
+    app._open_path(F1)
+    app._open_path(F2)
+    pump(app, 1.5)
+    t1, t2 = list(app.tabs.values())
+    assert "Logon Failure" in app.event_combo["values"]
+    assert "Open Object" in app.event_combo["values"]
+
+    app.filter_event.set("logon fail")            # case-insensitive "contains"
+    app._apply_filters()
+    assert len(t1.filtered_indices) == 68 and len(t2.filtered_indices) == 0
+
+    app.filter_event.set("")
+    app.filter_action.set("no such user")         # Action / Reason column
+    app._apply_filters()
+    assert len(t1.filtered_indices) == 60 and len(t2.filtered_indices) == 0
+
+    app.filter_event.set("open object")
+    app.filter_action.set("read attributes")      # both together
+    app._apply_filters()
+    assert 0 < len(t1.filtered_indices) < 240
+    assert 0 < len(t2.filtered_indices) < 226
+
+    app._reset_filters()
+    assert (app.filter_event.get(), app.filter_action.get()) == ("", "")
+    assert len(t1.filtered_indices) == 548
